@@ -1,0 +1,58 @@
+###
+# 1. Сначала создаём документ (получаем id)
+POST http://localhost:8080/documents
+Content-Type: application/json
+
+{
+  "title": "Initial Document Title",
+  "content": "This is the original content of the document."
+}
+
+###
+# 2. Сохраняем полученный id в переменную {{id}}
+# (в HTTP Client это делается автоматически через response handler, или вручную)
+
+###
+# 3. Обновляем документ по id — это должно создать новую версию в MongoDB
+PUT http://localhost:8080/documents/1
+Content-Type: application/json
+
+{
+  "title": "Updated Document Title",
+  "content": "This is the modified content after the first update. Now a new version should be saved in MongoDB."
+}
+
+> {%
+    client.test("Update successful", function() {
+        client.assert(response.status === 200, "Expected status 200");
+        client.assert(response.contentType.json.title === "Updated Document Title");
+    });
+%}
+
+###
+# 4. Проверяем, что создалась новая версия (должно быть 2 версии)
+GET http://localhost:8080/documents/1/history
+Accept: application/json
+
+> {%
+    client.test("Two versions exist after update", function() {
+        const versions = response.body;
+        client.assert(Array.isArray(versions), "History should be an array");
+        client.assert(versions.length >= 2, `Expected at least 2 versions, got ${versions.length}`);
+        client.assert(versions[0].version === 2, "Latest version should be 2");
+        client.assert(versions[0].title === "Updated Document Title");
+        client.assert(versions[1].version === 1, "First version should be 1");
+    });
+%}
+
+###
+# 5. (Опционально) Сравниваем две версии
+GET http://localhost:8080/documents/{{id}}/diff?v1=1&v2=2
+Accept: text/plain
+
+> {%
+    client.test("Diff response is not empty", function() {
+        client.assert(response.status === 200);
+        client.assert(response.body.includes("Changes") || response.body.length > 0);
+    });
+%}
